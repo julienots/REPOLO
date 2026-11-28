@@ -1052,6 +1052,10 @@ func update_player(p: SP, dt: float) -> void:
 			p.light = false
 	else:
 		p.battery = minf(1, p.battery + S("batteryRegen") * dt)
+	# le fourgon est une base : on y recharge la lampe et la radio (×4, même lampe allumée)
+	if in_van(p.x, p.y):
+		p.battery = minf(1, p.battery + S("batteryRegen") * 4.0 * dt)
+		p.radio_battery = minf(1, p.radio_battery + S("batteryRegen") * 4.0 * dt)
 	if p.hidden == 0 and moved > 0.001:
 		p.step_acc += moved
 		var stride = 0.85 if sprinting else 0.6

@@ -23,6 +23,7 @@ var state_t = 0.0
 var path = null
 var path_goal = null
 var repath_t = 0.0
+var path_fail_t = 0.0
 var attack_cd = 0.0
 var stun_t = 0.0
 var heard = null            # {noise, strength} : stimulus sonore le plus fort de ce pas
@@ -172,14 +173,22 @@ func move_to(gx: float, gy: float, speed: float, dt: float, arrive_dist := 0.5) 
 		return true
 	repath_t -= dt
 	var goal_moved = path_goal == null or path_goal.distance_to(Vector2(gx, gy)) > 1.2
+	# après un échec de recherche de chemin, on attend avant de réessayer (sinon une
+	# destination inaccessible relance une recherche complète à chaque image)
+	if path == null and not goal_moved and path_fail_t > 0:
+		path_fail_t -= dt
+		nudge()
+		return false
 	if path == null or (goal_moved and repath_t <= 0):
 		var found = Pathfinding.find_path(g.grid, x, y, gx, gy, true, 3000)
 		path_goal = Vector2(gx, gy)
 		repath_t = 0.6
 		if found.is_empty():
 			path = null
+			path_fail_t = 1.0
 			nudge()
 			return false
+		path_fail_t = 0.0
 		path = found
 	if path.is_empty():
 		path = null
@@ -534,7 +543,8 @@ class Inspecteur:
 				if m.ex.get("office") == null:
 					var pt = g.random_point_in_room(m.lair)
 					m.ex["office"] = pt if pt != null else Vector2(m.x, m.y)
-				if m.move_to(m.ex.office.x, m.ex.office.y, sp.roam * 1.1, dt, 0.8):
+				# bureau inaccessible ou trajet interminable : il abandonne l'objet sur place
+				if m.state_t > 30 or m.move_to(m.ex.office.x, m.ex.office.y, sp.roam * 1.1, dt, 0.8):
 					g.release_item(item, m.x, m.y)
 					m.ex.erase("carrying")
 					m.ex.erase("office")

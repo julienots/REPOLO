@@ -26,6 +26,7 @@ export class Monster {
     this.path = null;
     this.pathGoal = null;
     this.repathT = 0;
+    this.pathFailT = 0;
     this.attackCd = 0;
     this.stunT = 0;
     this.heard = null;        // stimulus sonore le plus fort de ce pas
@@ -96,11 +97,15 @@ export class Monster {
     if (dist(this.x, this.y, gx, gy) < arriveDist) { this.path = null; return true; }
     this.repathT -= dt;
     const goalMoved = !this.pathGoal || dist(this.pathGoal.x, this.pathGoal.y, gx, gy) > 1.2;
+    // après un échec de recherche de chemin, on attend avant de réessayer (sinon une
+    // destination inaccessible relance une recherche complète à chaque image)
+    if (!this.path && !goalMoved && this.pathFailT > 0) { this.pathFailT -= dt; this.nudge(); return false; }
     if (!this.path || (goalMoved && this.repathT <= 0)) {
       this.path = findPath(g.map.grid, this.x, this.y, gx, gy, { doorsPassable: true, maxNodes: 3000 });
       this.pathGoal = { x: gx, y: gy };
       this.repathT = 0.6;
-      if (!this.path) { this.path = null; this.nudge(); return false; }
+      if (!this.path) { this.path = null; this.pathFailT = 1.0; this.nudge(); return false; }
+      this.pathFailT = 0;
     }
     if (!this.path.length) { this.path = null; return true; }
     const wp = this.path[0];

@@ -351,42 +351,171 @@ func _build_elevators() -> void:
 		n.add_child(light)
 
 
+var van_body: Node3D
+var van_label: Label3D
+var van_label_out: Label3D
+var van_beacon: MeshInstance3D
+var van_beacon_light: OmniLight3D
+var van_heads = []
+
+
+# Le fourgon Récup'Express : un camion à caisse garé dans la zone de dépôt. La caisse couvre
+# exactement la zone (là où l'on dépose le butin) : grande porte latérale ouverte côté pièce,
+# portes arrière ouvertes, cabine à l'avant (côté du levier), roues, phares, gyrophare,
+# et un afficheur du butin chargé à l'intérieur.
 func _build_van() -> void:
 	var v = map.van
-	var n = Node3D.new()
-	add_child(n)
 	var x0 = float(v.x)
 	var y0 = float(v.y)
-	var w = float(v.w)
-	var h = float(v.h)
-	var paint = Mats.surface("van_paint", {"color_a": Color(0.82, 0.8, 0.74), "color_b": Color(0.55, 0.53, 0.48), "grime_color": Color(0.12, 0.1, 0.07),
-		"pattern": 3, "scale": 0.6, "roughness_min": 0.25, "roughness_max": 0.6, "metal": 0.3, "bump": 0.2, "stains": 0.9, "grime_height": 0.9})
-	var bed_h = 0.18
-	# plancher du fourgon (zone de dépôt) + bande de sécurité orange
-	_box(Vector3(w * T, bed_h, h * T), mats.metal, to3(x0 + w / 2, y0 + h / 2, bed_h / 2), n)
-	_box(Vector3(w * T, 0.01, 0.12), Mats.glow("van_stripe", Color(1.0, 0.5, 0.05), 0.8), to3(x0 + w / 2, y0 + h, bed_h + 0.01), n)
-	# toit sur montants (la zone reste ouverte : on y entre de tous les côtés)
-	_box(Vector3(w * T + 0.1, 0.08, h * T + 0.1), paint, to3(x0 + w / 2, y0 + h / 2, 2.45), n)
-	for cx in [x0, x0 + w]:
-		for cz in [y0, y0 + h]:
-			_box(Vector3(0.1, 2.3, 0.1), paint, to3(cx, cz, 1.3), n)
-	# paroi avant + cabine
-	_box(Vector3(0.08, 2.3, h * T), paint, to3(x0, y0 + h / 2, 1.3), n)
-	_box(Vector3(1.6, 1.7, h * T * 0.9), paint, to3(x0, y0 + h / 2, 0.95) - Vector3(0.85, 0, 0), n)
-	_box(Vector3(0.05, 0.55, h * T * 0.8), Mats.std("glass", Color(0.05, 0.07, 0.08), 0.05, 0.6), to3(x0, y0 + h / 2, 1.45) - Vector3(1.66, 0, 0), n)
-	# lettrage « Récup'Express » (bandeau accent)
-	_box(Vector3(w * T * 0.8, 0.25, 0.02), mats.accent, to3(x0 + w / 2, y0, 1.9) - Vector3(0, 0, 0.06), n)
-	# éclairage intérieur rassurant
+	var L = float(v.w) * T
+	var D = float(v.h) * T
+	var HB = 2.6                      # hauteur de la caisse
+	var n = Node3D.new()
+	n.position = to3(x0, y0)          # origine : coin arrière gauche (côté pièce)
+	add_child(n)
+	van_body = n
+	var paint = Mats.surface("van_paint", {"color_a": Color(0.9, 0.89, 0.85), "color_b": Color(0.66, 0.64, 0.6), "grime_color": Color(0.16, 0.13, 0.09),
+		"pattern": 3, "scale": 0.6, "roughness_min": 0.25, "roughness_max": 0.55, "metal": 0.25, "bump": 0.15, "stains": 0.8, "grime_height": 0.7})
+	var orange = Mats.std("van_orange", Color(0.91, 0.45, 0.16), 0.45)
+	var dark = Mats.std("van_dark", Color(0.08, 0.08, 0.09), 0.6)
+	var tyre = Mats.std("van_tyre", Color(0.05, 0.05, 0.05), 0.95)
+	var chrome = Mats.std("van_chrome", Color(0.75, 0.76, 0.78), 0.2, 0.9)
+	var glass = Mats.std("van_glass", Color(0.08, 0.12, 0.14), 0.05, 0.7)
+	var floor_m = mats.grate if mats.has("grate") else mats.metal
+	# plancher antidérapant (bas : on y marche) + seuil orange côté pièce
+	_box(Vector3(L, 0.1, D), floor_m, Vector3(L / 2, 0.05, D / 2), n)
+	_box(Vector3(L, 0.03, 0.14), orange, Vector3(L / 2, 0.11, 0.07), n)
+	# paroi du fond (côté mur) avec rails d'arrimage, toit, cloison avant
+	_box(Vector3(L, HB, 0.08), paint, Vector3(L / 2, HB / 2 + 0.1, D), n)
+	for ry in [0.9, 1.7]:
+		_box(Vector3(L * 0.95, 0.06, 0.04), chrome, Vector3(L / 2, ry, D - 0.06), n)
+	_box(Vector3(L + 0.1, 0.1, D + 0.1), paint, Vector3(L / 2, HB + 0.12, D / 2), n)
+	_box(Vector3(0.08, HB, D), paint, Vector3(L, HB / 2 + 0.1, D / 2), n)
+	# bandeau au-dessus de la grande ouverture latérale (côté pièce) : bande orange + logo
+	_box(Vector3(L, 0.45, 0.08), paint, Vector3(L / 2, HB - 0.12, 0), n)
+	_box(Vector3(L, 0.1, 0.09), orange, Vector3(L / 2, HB - 0.32, 0), n)
+	var logo = _van_text("RÉCUP'EXPRESS", 64, Color(0.12, 0.12, 0.14))
+	logo.position = Vector3(L * 0.45, HB - 0.08, -0.05)
+	logo.rotation.y = PI
+	n.add_child(logo)
+	# rideau métallique relevé (enroulé sous le bandeau)
+	Parts.mesh(n, Parts.cyl(0.13, 0.13, L * 0.98, 14), Mats.std("van_shutter", Color(0.55, 0.56, 0.58), 0.4, 0.6), Vector3(L / 2, HB - 0.42, 0.02), Vector3(0, 0, PI / 2))
+	# logo et bande orange sur la paroi extérieure du fond
+	_box(Vector3(L, 0.12, 0.02), orange, Vector3(L / 2, 1.1, D + 0.05), n)
+	var logo2 = _van_text("RÉCUP'EXPRESS — on récupère tout", 48, Color(0.12, 0.12, 0.14))
+	logo2.position = Vector3(L / 2, 1.6, D + 0.06)
+	n.add_child(logo2)
+	# portes arrière ouvertes (charnières aux deux coins arrière)
+	for side in [0.0, 1.0]:
+		var hinge = Node3D.new()
+		hinge.position = Vector3(0, 0, D * side)
+		# côté pièce : ouverte à ~100° vers l'arrière (l'entrée latérale reste dégagée) ;
+		# côté mur : rabattue à plat contre la caisse
+		hinge.rotation.y = -1.74 if side == 0.0 else (PI / 2 + 0.25)
+		n.add_child(hinge)
+		var leaf = _box(Vector3(0.05, HB - 0.1, D / 2 - 0.05), paint, Vector3(0, HB / 2 + 0.1, (D / 4) * (1.0 if side == 0.0 else -1.0)), hinge)
+		leaf.rotation.y = 0.0
+		_box(Vector3(0.06, 0.5, D / 2 - 0.3), glass, Vector3(-0.01, HB - 0.5, (D / 4) * (1.0 if side == 0.0 else -1.0)), hinge)
+	# feux arrière
+	for z in [0.15, D - 0.15]:
+		_box(Vector3(0.04, 0.35, 0.15), Mats.glow("van_tail", Color(0.9, 0.08, 0.05), 1.5), Vector3(-0.03, 0.75, z), n)
+	# roues (dépassent un peu sous la caisse)
+	for wx in [L * 0.18, L * 0.82]:
+		for wz in [-0.17, D + 0.17]:
+			var wheel = Parts.mesh(n, Parts.cyl(0.42, 0.42, 0.3, 18), tyre, Vector3(wx, 0.42, wz), Vector3(PI / 2, 0, 0))
+			wheel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			Parts.mesh(n, Parts.cyl(0.2, 0.2, 0.32, 12), chrome, Vector3(wx, 0.42, wz), Vector3(PI / 2, 0, 0))
+			_box(Vector3(1.0, 0.05, 0.12), dark, Vector3(wx, 0.88, wz), n)
+	# cabine à l'avant (au-delà de la zone, côté levier)
+	var cab = Node3D.new()
+	cab.position = Vector3(L, 0, D / 2)
+	n.add_child(cab)
+	var CW = minf(D * 0.62, 2.4)
+	_box(Vector3(1.05, 1.9, CW), paint, Vector3(0.55, 1.15, 0), cab)          # habitacle
+	_box(Vector3(0.6, 0.85, CW), paint, Vector3(1.35, 0.72, 0), cab)          # capot
+	_box(Vector3(0.05, 0.75, CW * 0.86), glass, Vector3(1.06, 1.65, 0), cab, 0.0).rotation.z = -0.35   # pare-brise
+	for sz in [-1.0, 1.0]:
+		_box(Vector3(0.55, 0.5, 0.03), glass, Vector3(0.6, 1.62, sz * (CW / 2 + 0.005)), cab)                # vitres latérales
+		_box(Vector3(0.05, 0.05, 0.25), dark, Vector3(1.0, 1.6, sz * (CW / 2 + 0.15)), cab)                   # rétroviseurs
+		_box(Vector3(0.12, 0.22, 0.12), dark, Vector3(1.0, 1.55, sz * (CW / 2 + 0.28)), cab)
+		var hl = _box(Vector3(0.04, 0.16, 0.32), Mats.glow("van_head", Color(1.0, 0.95, 0.8), 3.0), Vector3(1.66, 0.85, sz * CW * 0.33), cab)
+		van_heads.append(hl)
+		for wx in [1.2]:
+			Parts.mesh(cab, Parts.cyl(0.42, 0.42, 0.3, 18), tyre, Vector3(wx, 0.42, sz * (CW / 2)), Vector3(PI / 2, 0, 0))
+			Parts.mesh(cab, Parts.cyl(0.2, 0.2, 0.32, 12), chrome, Vector3(wx, 0.42, sz * (CW / 2)), Vector3(PI / 2, 0, 0))
+	_box(Vector3(0.05, 0.3, CW * 0.5), dark, Vector3(1.66, 0.75, 0), cab)        # calandre
+	_box(Vector3(0.18, 0.16, CW + 0.1), dark, Vector3(1.66, 0.35, 0), cab)       # pare-chocs
+	_box(Vector3(0.03, 0.5, CW * 0.86), orange, Vector3(0.02, 1.15, 0), cab)     # bande orange sur la cabine
+	# gyrophare orange sur la cabine
+	van_beacon = Parts.mesh(cab, Parts.cyl(0.1, 0.12, 0.14, 12), Mats.std("beacon_off", Color(0.55, 0.3, 0.05), 0.3), Vector3(0.55, 2.17, 0))
+	van_beacon_light = OmniLight3D.new()
+	van_beacon_light.light_color = Color(1.0, 0.55, 0.1)
+	van_beacon_light.light_energy = 0.0
+	van_beacon_light.omni_range = 7.0
+	van_beacon_light.position = Vector3(0.55, 2.35, 0)
+	cab.add_child(van_beacon_light)
+	# éclairage intérieur rassurant (deux néons) + sangles et couvertures de déménagement
 	var light = OmniLight3D.new()
-	light.light_color = Color(1.0, 0.85, 0.6)
-	light.light_energy = 1.3
-	light.omni_range = 5.5
-	light.position = to3(x0 + w / 2, y0 + h / 2, 2.2)
+	light.light_color = Color(1.0, 0.86, 0.62)
+	light.light_energy = 1.4
+	light.omni_range = 6.0
+	light.position = Vector3(L / 2, HB - 0.2, D / 2)
 	n.add_child(light)
-	_box(Vector3(1.2, 0.04, 0.2), Mats.glow("van_neon", Color(1.0, 0.9, 0.7), 3.0), to3(x0 + w / 2, y0 + h / 2, 2.39), n)
-	# phares
-	for side in [-1, 1]:
-		_box(Vector3(0.05, 0.14, 0.25), Mats.glow("headlight", Color(1.0, 0.95, 0.8), 4.0), to3(x0, y0 + h / 2, 0.55) - Vector3(1.66, 0, side * h * T * 0.32), n)
+	for nx in [L * 0.3, L * 0.7]:
+		_box(Vector3(1.0, 0.04, 0.12), Mats.glow("van_neon", Color(1.0, 0.92, 0.75), 3.0), Vector3(nx, HB + 0.05, D / 2), n)
+	_box(Vector3(0.6, 0.08, 0.5), Mats.std("van_blanket", Color(0.2, 0.3, 0.55), 0.95), Vector3(L - 0.6, 0.14, D - 0.4), n)
+	_box(Vector3(0.5, 0.06, 0.45), Mats.std("van_blanket", Color(0.2, 0.3, 0.55), 0.95), Vector3(L - 0.6, 0.21, D - 0.42), n)
+	# afficheur du butin, sur la cloison avant (visible depuis l'intérieur et la pièce)
+	_box(Vector3(0.04, 0.55, 1.5), dark, Vector3(L - 0.06, 1.85, D * 0.5), n)
+	van_label = _van_text("0 / 0", 72, Color(1.0, 0.35, 0.2))
+	van_label.position = Vector3(L - 0.09, 1.85, D * 0.5)
+	van_label.rotation.y = -PI / 2
+	n.add_child(van_label)
+	# afficheur extérieur, sous le bandeau côté pièce
+	van_label_out = _van_text("", 56, Color(1.0, 0.35, 0.2))
+	van_label_out.position = Vector3(L * 0.82, HB - 0.8, -0.06)
+	van_label_out.rotation.y = PI
+	n.add_child(van_label_out)
+
+
+func _van_text(t: String, size: int, col: Color) -> Label3D:
+	var l = Label3D.new()
+	l.text = t
+	l.font = UiTheme.title_font()
+	l.font_size = size
+	l.pixel_size = 0.004
+	l.modulate = col
+	l.outline_size = 0
+	l.double_sided = false
+	l.shaded = false
+	return l
+
+
+# Mise à jour du fourgon à chaque image : butin chargé / quota, gyrophare quand le quota est
+# atteint, phares qui clignotent et moteur qui tremble pendant le compte à rebours du départ.
+func update_van(deposited: int, quota: int, departing_t: float, t: float) -> void:
+	if van_body == null:
+		return
+	var ready = deposited >= quota
+	var txt = "%d / %d" % [deposited, quota]
+	van_label.text = txt
+	van_label.modulate = Color(0.3, 1.0, 0.45) if ready else Color(1.0, 0.4, 0.2)
+	van_label_out.text = ("PRÊT — TIREZ LE LEVIER" if ready else "BUTIN " + txt) if departing_t < 0 else "DÉPART %d" % int(ceil(departing_t))
+	van_label_out.modulate = van_label.modulate
+	if ready or departing_t >= 0:
+		var a = fmod(t * 4.0, TAU)
+		van_beacon_light.light_energy = 1.4 + 1.2 * maxf(0.0, sin(a))
+		van_beacon_light.position.x = 0.55 + cos(a) * 0.4
+		van_beacon_light.position.z = sin(a) * 0.4
+		van_beacon.material_override = Mats.glow("beacon_on", Color(1.0, 0.55, 0.1), 2.0 + 2.0 * maxf(0.0, sin(a)))
+	else:
+		van_beacon_light.light_energy = 0.0
+		van_beacon.material_override = Mats.std("beacon_off", Color(0.55, 0.3, 0.05), 0.3)
+	var depart = departing_t >= 0
+	for hl in van_heads:
+		hl.visible = not depart or fmod(t * 3.0, 1.0) < 0.6
+	# moteur au ralenti : la caisse vibre pendant le départ
+	van_body.position.y = (sin(t * 47.0) * 0.012 + sin(t * 31.0) * 0.008) if depart else 0.0
 
 
 func _build_lever() -> void:

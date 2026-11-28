@@ -569,6 +569,11 @@ export class Game {
       p.battery = Math.max(0, p.battery - SIM.batteryDrain * (p.equipment === 'bigLight' ? 2 : 1) * dt);
       if (p.battery <= 0) p.light = false;
     } else p.battery = Math.min(1, p.battery + SIM.batteryRegen * dt);
+    // le fourgon est une base : on y recharge la lampe et la radio (×4, même lampe allumée)
+    if (this.inVan(p.x, p.y)) {
+      p.battery = Math.min(1, p.battery + SIM.batteryRegen * 4 * dt);
+      p.radioBattery = Math.min(1, p.radioBattery + SIM.batteryRegen * 4 * dt);
+    }
 
     // bruits de pas, calculés depuis la vitesse réelle (impossible de tricher)
     if (!p.hidden && moved > 0.001) {

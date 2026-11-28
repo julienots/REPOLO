@@ -70,7 +70,8 @@ export default {
         const item = g.items.get(m.ex.carrying);
         if (!item || item.carriedBy !== m.id) { m.ex.carrying = null; m.setState('patrol'); break; }
         if (!m.ex.office) m.ex.office = g.randomPointInRoom(m.lair) || { x: m.x, y: m.y };
-        if (m.moveTo(m.ex.office.x, m.ex.office.y, sp.roam * 1.1, dt, 0.8)) {
+        // bureau inaccessible ou trajet interminable : il abandonne l'objet sur place
+        if (m.stateT > 30 || m.moveTo(m.ex.office.x, m.ex.office.y, sp.roam * 1.1, dt, 0.8)) {
           g.releaseItem(item, m.x, m.y);
           m.ex.carrying = null; m.ex.office = null;
           m.setState('patrol');

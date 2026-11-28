@@ -56,6 +56,10 @@ var mic_capture: AudioEffectCapture
 var mic_level = 0.0
 var door_bump_t = 0.0
 var flash_flicker = 0.0
+var flash_off = Vector2.ZERO     # retard de la lampe sur les mouvements de tête
+var last_look = Vector2.ZERO
+var last_dep = -1
+var popups = []                  # « +120 ¤ » qui s'élèvent au-dessus du fourgon
 var autopilot = false     # captures d'écran / démonstration : le joueur local est un bot
 var ghost_alpha = 0.0
 var tts_voices = []
@@ -175,6 +179,31 @@ func _build_scene() -> void:
 	flash.shadow_bias = 0.04
 	flash.position = Vector3(0.18, -0.2, 0.05)
 	cam.add_child(flash)
+	# poussière qui flotte dans le faisceau (quelques particules devant la caméra)
+	var dust = CPUParticles3D.new()
+	dust.amount = 36
+	dust.lifetime = 6.0
+	dust.local_coords = false
+	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	dust.emission_box_extents = Vector3(1.2, 0.9, 1.6)
+	dust.position = Vector3(0, -0.1, -2.2)
+	dust.direction = Vector3(0, 1, 0)
+	dust.spread = 180.0
+	dust.gravity = Vector3(0, -0.01, 0)
+	dust.initial_velocity_min = 0.01
+	dust.initial_velocity_max = 0.05
+	dust.scale_amount_min = 0.6
+	dust.scale_amount_max = 1.4
+	var dq = QuadMesh.new()
+	dq.size = Vector2(0.012, 0.012)
+	var dm = StandardMaterial3D.new()
+	dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dm.albedo_color = Color(1.0, 0.95, 0.85, 0.22)
+	dq.material = dm
+	dust.mesh = dq
+	cam.add_child(dust)
 	sfx = Sfx.new()
 	add_child(sfx)
 	sfx.set_master(float(cfg.get("volume", 0.8)))
@@ -554,6 +583,12 @@ func _render(alpha: float, me_alpha: float, dt: float) -> void:
 	var sh = Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake_amp * 0.03 * calm
 	cam.position = WorldBuilder.to3(mp.x, mp.y, eye + bob_y) + Vector3(cos(-me.angle + PI / 2) * bob_x, 0, 0) + sh
 	cam.rotation = Vector3(pitch, yaw, sin(bob) * 0.006 * spd + (0.5 if st == "downed" else 0.0))
+	# la lampe tenue en main suit la tête avec un léger retard, et se balance en marchant
+	var look = Vector2(yaw, pitch)
+	var dl = Vector2(wrapf(look.x - last_look.x, -PI, PI), look.y - last_look.y)
+	last_look = look
+	flash_off = (flash_off - dl * 0.55).limit_length(0.16) * exp(-9.0 * dt)
+	flash.rotation = Vector3(flash_off.y + sin(bob * 2.0) * 0.012 * clampf(spd / 3.0, 0.0, 1.0), flash_off.x + cos(bob) * 0.015 * clampf(spd / 3.0, 0.0, 1.0), 0)
 	# lampe torche
 	flash_flicker -= dt
 	var light_on = me.light and me.battery > 0 and st == "alive" and me.hidden == 0
@@ -570,6 +605,8 @@ func _render(alpha: float, me_alpha: float, dt: float) -> void:
 	world.update_lamps(snap.lamps, cam.position, t, al, float(snap.mods.get("fk", 0)))
 	world.update_doors(snap.doors, dt)
 	world.set_lever_ready(int(snap.mission.d) >= int(snap.mission.q))
+	world.update_van(int(snap.mission.d), int(snap.mission.q), float(snap.mission.get("dep", -1.0)), t)
+	_deposit_popups(int(snap.mission.d), dt)
 	# autres joueurs
 	for p in snap.players:
 		var v: PlayerView = views_p.get(p.id)
@@ -694,6 +731,8 @@ func _prompt_text() -> String:
 	for l in g.map.lockers:
 		if Vector2(l.x - me.x, l.y - me.y).length() < r:
 			return "[Action] Se cacher dans le casier"
+	if g.in_van(me.x, me.y) and (me.battery < 0.99 or me.radio_battery < 0.99):
+		return "Fourgon : lampe et radio en recharge (%d %%)" % int(me.battery * 100)
 	return ""
 
 
@@ -854,3 +893,31 @@ func _exit_tree() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if not tts_voices.is_empty():
 		DisplayServer.tts_stop()
+
+
+
+# « +120 ¤ » qui s'élève au-dessus du fourgon à chaque objet chargé.
+func _deposit_popups(dep: int, dt: float) -> void:
+	if last_dep >= 0 and dep > last_dep:
+		var v = g.map.van
+		var l = Label3D.new()
+		l.text = "+%d ¤" % (dep - last_dep)
+		l.font = UiTheme.title_font()
+		l.font_size = 96
+		l.pixel_size = 0.005
+		l.modulate = Color(1.0, 0.85, 0.3)
+		l.outline_size = 18
+		l.outline_modulate = Color(0.2, 0.1, 0.0)
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.no_depth_test = true
+		l.position = WorldBuilder.to3(v.x + v.w / 2.0 + randf_range(-0.6, 0.6), v.y + v.h / 2.0, 1.6)
+		add_child(l)
+		popups.append({"n": l, "t": 0.0})
+	last_dep = dep
+	for p in popups.duplicate():
+		p.t += dt
+		p.n.position.y += dt * 0.6
+		p.n.modulate.a = clampf(1.6 - p.t, 0.0, 1.0)
+		if p.t > 1.6:
+			p.n.queue_free()
+			popups.erase(p)
