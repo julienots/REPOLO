@@ -1,0 +1,52 @@
+name: Service de Nuit Android smoke test
+on:
+  push:
+    branches: [service-de-nuit-mobile]
+    paths: ['.github/workflows/nuit-validation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch signed game
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download nuit-0ac012cf -p Service-de-Nuit.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_4
+          script: |
+            adb install Service-de-Nuit.apk
+            adb shell am start -W -n fr.julienots.nuit/.Main
+            sleep 7
+            adb shell uiautomator dump /sdcard/menu.xml
+            adb pull /sdcard/menu.xml menu.xml
+            python3 -c "import xml.etree.ElementTree as T,re,subprocess; n=next(n for n in T.parse('menu.xml').iter('node') if 'Prendre mon service' in (n.get('text','')+n.get('content-desc',''))); x,y,X,Y=map(int,re.findall(r'\d+',n.get('bounds'))); subprocess.run(['adb','shell','input','tap',str((x+X)//2),str((y+Y)//2)],check=True)"
+            sleep 2
+            adb shell uiautomator dump /sdcard/game.xml
+            adb pull /sdcard/game.xml game.xml
+            grep -q 'Chariot' game.xml
+            adb exec-out screencap -p > game.png
+            adb shell input keyevent 4
+            sleep 1
+            adb shell uiautomator dump /sdcard/pause.xml
+            adb pull /sdcard/pause.xml pause.xml
+            grep -q 'Reprendre' pause.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android-smoke-test
+          path: |
+            *.xml
+            game.png
