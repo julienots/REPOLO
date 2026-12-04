@@ -2,7 +2,7 @@
 // World axes are X/Z on the ground, Y up. The glTF contains the original prop library.
 const Scene3D=(()=>{
  const surface=document.getElementById('world');
- const gl=surface.getContext('webgl',{alpha:false,antialias:true,preserveDrawingBuffer:false,powerPreference:'high-performance'});
+ const gl=surface.getContext('webgl',{alpha:true,antialias:true,preserveDrawingBuffer:false,powerPreference:'high-performance'});
  if(!gl)return null;
  const glb=Uint8Array.from(atob(MODEL_GLB),c=>c.charCodeAt(0)), view=new DataView(glb.buffer),len=view.getUint32(12,true);
  const doc=JSON.parse(new TextDecoder().decode(glb.subarray(20,20+len))),start=28+len;
@@ -12,8 +12,14 @@ const Scene3D=(()=>{
  normal=vec3(n.x*angle.y+n.z*angle.x,n.y,-n.x*angle.x+n.z*angle.y);col=k*tint;}`;
  const frag=`precision mediump float;varying vec3 col,normal,world; varying float depth;uniform float clock,lit; uniform vec3 torch;
  void main(){vec3 N=normalize(normal);float moon=.52+.43*max(dot(N,normalize(vec3(-.5,.9,.42))),0.); float d=distance(world.xz,torch.xz);
+ vec2 cell=mod(world.xz+3.,9.)-4.5;
+ float pool=exp(-dot(cell,cell)*.14);
  float lamp=.38*exp(-.10*d*d); vec3 painted=col*(vec3(.76,.89,1.)*moon+lamp*vec3(1.,.87,.63));painted+=col*lit;
- if(N.y>.95 && world.y<.03){vec2 tile=floor(world.xz*1.9);float pat=fract(sin(dot(mod(tile,19.),vec2(12.98,7.23)))*1234.5);painted+=.033*pat;float line=abs(sin(world.z*11.+world.x*4.+clock*.30));painted+=vec3(.025,.055,.063)*smoothstep(.88,1.,line)*pat;}
+ vec3 district=world.x<18.?(world.z<18.?vec3(.18,.75,.9):vec3(.8,.3,.64)):(world.z<18.?vec3(.16,.76,.58):vec3(1.,.38,.12));
+ painted+=col*district*pool*.85;
+ if(N.y<.85){float seams=smoothstep(.94,1.,abs(sin(world.y*13.)));painted*=1.-.09*seams;painted*=.78+.22*smoothstep(0.,1.4,world.y);}
+ 
+ if(N.y>.95 && world.y<.03){vec2 tile=floor(world.xz*1.9);float pat=fract(sin(dot(mod(tile,19.),vec2(12.98,7.23)))*1234.5);painted+=.033*pat;float line=abs(sin(world.z*11.+world.x*4.+clock*.30));painted+=(vec3(.025,.055,.063)+district*pool*.19)*smoothstep(.74,1.,line)*pat;}
  float fog=clamp(1.-exp(-.027*max(depth-4.,0.)),0.,.92);gl_FragColor=vec4(mix(painted,vec3(.115,.19,.235),fog),1.);}`;
  function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
  const prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,vertex));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,frag));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);
@@ -47,26 +53,56 @@ const Scene3D=(()=>{
  for(let x of [.3,35.6])for(let h of [.48,1.05])block(x,h,18,.05,.05,35.35,'627579');for(let z of [.3,35.6])for(let h of [.48,1.05])block(18,h,z,35.3,.05,.05,'627579');
  for(let i=0;i<65;i++){let a=i*2.399,r=31+(i*17%14),x=17+Math.sin(a)*r,z=17+Math.cos(a)*r,H=2+(i*13%9);block(x,0,z,2+i%4,H,2+i%3,'344953');for(let y=1;y<H-.5;y+=1.2)block(x,y,z+1+i%3/2,1.25,.13,.025,i%2?'86a4a0':'cfa77e',true)}
  for(const [x,z] of lampSites){block(x,0,z,.1,3.2,.1,'64767b');block(x+.21,3.15,z,.52,.085,.11,'839394');block(x+.44,3.07,z,.23,.09,.16,'ffe4a3',true);block(x+.44,.018,z,.28,.009,1.1,'706e58')}
+ // Loading gantry, steam conduits and illuminated archive clock.
+ for(const x of [22.25,25.75]){block(x,0,4.2,.22,5.25,.25,'b49554');block(x,4.8,5.45,.21,.23,2.6,'e0b966')}
+ block(24,5.17,4.2,3.8,.26,.28,'dbac55');block(23.4,3.84,4.22,.04,1.3,.04,'676e71');block(23.4,3.72,4.22,.36,.15,.13,'dbb566');
+ for(let i=0;i<4;i++){block(23.5+i*.56,2.2,23.08,.14,1.55,.14,'e28750');block(23.5+i*.56,3.65,23.40,.15,.15,.74,'a67658')}
+ block(5.5,2.33,23-.14,1.38,1.25,.16,'333041');block(5.5,2.45,22.74,1.13,1.03,.04,'d0ba9e',true);block(5.5,2.96,22.70,.045,.36,.03,'433848');block(5.66,2.96,22.69,.36,.045,.03,'433848');
+ for(const [x,z] of [[9.8,25.6],[31,3]])place('relais',x,0,z,1.05,1.05,1.05);
+ for(const [x,z] of [[17.1,18.8],[19.1,18.8],[9,26.4],[30.4,3.8]])place('balise',x,0,z,.62,.68,.62);
+ for(const [x,z] of [[10.5,26],[28.2,19.5],[13.2,10.8]])place('hautParleur',x,0,z,1,1.2,1);
  place('fourgon',18,0,16.8,1,1,1,Math.PI*.5);for(let i=-2;i<=2;i++){block(18+i*.56,.012,16.9,.26,.01,.16,'98c6a9');block(18+i*.56,.012,19.1,.26,.01,.16,'98c6a9')}
  solid=upload(geo);neon=upload(emit);geo=[];emit=[];built=true;
  }
  const lampSites=[[15,14],[20,15],[17,21],[12,10],[5,11],[26,11],[26,19],[8,27],[20,29],[30,25],[31,4],[12,32]];
  function draw(m,x,y,z,rot=0,s=1,col=[1,1,1],lit=0){gl.bindBuffer(gl.ARRAY_BUFFER,m.buf);attrs.forEach((v,i)=>gl.vertexAttribPointer(v,3,gl.FLOAT,false,36,i*12));gl.uniform3f(U.offset,x,y,z);gl.uniform3f(U.scale,s,s,s);gl.uniform2f(U.angle,Math.sin(rot),Math.cos(rot));gl.uniform3fv(U.tint,col);gl.uniform1f(U.lit,lit);gl.drawArrays(gl.TRIANGLES,0,m.count)}
- let yaw=.65,pitch=-.12,heading=0,first=false,lookFinger=null,lastX,lastY;
+ let yaw=2.95,pitch=-.13,heading=2.95+Math.PI,first=false,lookFinger=null,lastX,lastY;
+ let sensitivity=1, arm=2.85, lastDraw=performance.now();
+ const sensitivityNames=['Douce','Normale','Rapide'];
+ try{const saved=Number(localStorage.getItem('camera-speed')??1);sensitivity=[0,1,2].includes(saved)?saved:1;first=localStorage.getItem('camera-eye')==='1'}catch{}
+ function remember(k,v){try{localStorage.setItem(k,v)}catch{}}
+ function drag(dx,dy){
+   const gain=[1.65,2.50,3.55][sensitivity]/Math.max(240,surface.clientHeight);
+   yaw-=dx*gain;
+   pitch=Math.max(-.86,Math.min(.70,pitch-dy*gain*.78));
+ }
+ function cameraWall(x,z){
+   if(wall(x,z))return true;
+   if(Math.abs(x-18)<1.42&&Math.abs(z-16.8)<.9)return true;
+   return [[11,6],[4,20],[26,18],[21,26],[28,4]].some(([a,b])=>Math.abs(x-a)<.63&&Math.abs(z-b)<.70);
+ }
+ function armLimit(x,z,a){
+   for(let len=.10;len<=2.90;len+=.10)if(cameraWall(x+Math.sin(a)*len,z+Math.cos(a)*len))return Math.max(0,len-.14);
+   return 2.85;
+ }
+ function recenter(){yaw=heading-Math.PI;pitch=-.13}
+ 
  surface.addEventListener('pointerdown',e=>{if(mode!=='play'||lookFinger!==null)return;lookFinger=e.pointerId;lastX=e.clientX;lastY=e.clientY;surface.setPointerCapture(e.pointerId)});
- surface.addEventListener('pointermove',e=>{if(e.pointerId!==lookFinger)return;yaw+=(e.clientX-lastX)*.009;pitch=Math.max(-.55,Math.min(.27,pitch+(e.clientY-lastY)*.005));lastX=e.clientX;lastY=e.clientY});
+ surface.addEventListener('pointermove',e=>{if(e.pointerId!==lookFinger)return;drag(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY});
  surface.addEventListener('lostpointercapture',()=>lookFinger=null);
  const labelsCanvas=document.getElementById('labels'),lc=labelsCanvas.getContext('2d');
  function headingFor(x,z){if(Math.hypot(x,z)>.01)heading=Math.atan2(x,z)}
  function drawFrame(){if(!built)build();const w=surface.width,h=surface.height,aspect=w/h,menu=mode==='menu'||mode==='win';
  let a=menu?time*.045+.70:yaw,p=menu?-.29:pitch-(first?0:.14),sx=Math.sin(a),cz=Math.cos(a);
  let eye=menu?[17+sx*7.7,4.7,16+cz*7.7]:[S.x,first?1.00:1.75,S.y];
- if(!menu&&!first){let len=0;for(let i=.16;i<3;i+=.16){if(wall(S.x+sx*i,S.y+cz*i))break;len=i}eye[0]+=sx*len;eye[2]+=cz*len;eye[1]+=.15*len}
+ const now=performance.now(),dt=Math.min(.09,(now-lastDraw)/1000);lastDraw=now;
+ if(!menu&&!first){const limit=armLimit(S.x,S.y,a);arm=limit<arm?limit:arm+(limit-arm)*(1-Math.exp(-4.3*dt));eye[0]+=sx*arm;eye[2]+=cz*arm;eye[1]=1.06+.29*arm}
+ surface.style.backgroundPosition='50% '+(50+p*24)+'%';
  let R=[cz,0,-sx],F=[-sx*Math.cos(p),Math.sin(p),-cz*Math.cos(p)],V=[sx*Math.sin(p),Math.cos(p),cz*Math.sin(p)];
- gl.viewport(0,0,w,h);gl.clearColor(.115,.19,.235,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
+ gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
  const fy=1.48;gl.uniform3fv(U.eye,eye);gl.uniform3fv(U.right,R);gl.uniform3fv(U.up,V);gl.uniform3fv(U.forward,F);gl.uniform2f(U.lens,fy/aspect,fy);gl.uniform1f(U.clock,time);gl.uniform3f(U.torch,S.x,1,S.y);
  draw(solid,0,0,0);draw(neon,0,0,0,0,1,[1,1,1],.70);
- if(!first||menu)draw(models.ouvrier,S.x,Math.sin(walkPhase)*.024,S.y,heading,.80);
+ if(menu||(!first&&arm>.58))draw(models.ouvrier,S.x,Math.sin(walkPhase)*.024,S.y,heading,.80);
  let ca=(first&&!menu)?yaw+Math.PI:heading;
  let cartX=S.x+Math.sin(ca)*.56,cartZ=S.y+Math.cos(ca)*.56;
  draw(models.chariot,cartX,0,cartZ,ca,.73);S.bag.forEach((id,j)=>draw(models[item(id)[3]],cartX,.29+j*.10,cartZ,ca,.44));
@@ -79,10 +115,11 @@ const Scene3D=(()=>{
  function project(x,y,z){let q=[x-eye[0],y-eye[1],z-eye[2]],d=dot(q,F);if(d<.3||d>18)return null;return [W/2+dot(q,R)*H*.5*fy/d,H/2-dot(q,V)*H*.5*fy/d,d]}
  function tag(x,y,z,t,color){let q=project(x,y,z);if(!q||q[2]>10)return;for(let f=.12;f<.96;f+=.08){let tx=eye[0]+(x-eye[0])*f,tz=eye[2]+(z-eye[2])*f;if(sites.some(b=>tx>b.x&&tx<b.x+b.w&&tz>b.y&&tz<b.y+b.d&&eye[1]+(y-eye[1])*f<b.h/17))return}
  lc.font='bold '+Math.min(18,Math.max(9,65/q[2]))+'px monospace';lc.textAlign='center';lc.lineWidth=3;lc.strokeStyle='#182930';lc.strokeText(t,q[0],q[1]);lc.fillStyle=color;lc.fillText(t,q[0],q[1])}
+ if(mode==='play'&&S.day===1&&!S.power)tag(9.8,1.42,25.6,'⚡ RELAIS','#ffd697');
  labels.forEach(l=>tag(l.x,l.y,l.z,l.t,l.color));tag(18,1.9,16.8,'▼ FOURGON','#98ffda');
  if(!menu){stalls.forEach(([x,z],i)=>{if(dist(S,{x,y:z})<2.8&&!S.sold.includes(i)&&!S.bag.includes(i))tag(x,.9,z,item(i)[0], '#ffe0a3')});S.mobs.forEach((m,i)=>{if(m.alert>0)tag(m.x,1.8,m.y,monsters[i][0]+' !','#ff9ba5')})}
  const shade=lc.createLinearGradient(0,0,0,H);shade.addColorStop(0,'#0a1c2b43');shade.addColorStop(.38,'transparent');shade.addColorStop(1,'#0b172b32');lc.fillStyle=shade;lc.fillRect(0,0,W,H);
  lc.strokeStyle='#c9e8ef42';lc.lineWidth=.8;for(let i=0;i<32;i++){let x=((i*137-time*60)%(W+16)+W+16)%(W+16),y=(i*93+time*160)%(H+10);lc.beginPath();lc.moveTo(x,y);lc.lineTo(x-3,y+7);lc.stroke()}
  }
- return {drawFrame,headingFor,get yaw(){return yaw},toggle(){first=!first;return first},turn(v){yaw+=v}}
+ return {drawFrame,headingFor,get yaw(){return yaw},toggle(){first=!first;remember('camera-eye',first?'1':'0');return first},turn(v){yaw-=v},recenter,armLimit,drag,get pitch(){return pitch},get sensitivity(){return sensitivityNames[sensitivity]},cycle(){sensitivity=(sensitivity+1)%3;remember('camera-speed',String(sensitivity))}}
 })();
