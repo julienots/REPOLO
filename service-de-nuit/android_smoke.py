@@ -24,7 +24,7 @@ def tap(n):
 adb('shell','settings','put','secure','immersive_mode_confirmations','confirmed')
 adb('shell','wm','dismiss-keyguard')
 print(adb('install','-r','service-de-nuit/out/Service-de-Nuit-3D.apk'))
-print(adb('shell','am','start','-W','-n','fr.julienots.nuit3d/fr.julienots.nuit.Main'))
+print(adb('shell','am','start','-W','-n','fr.julienots.minuit/fr.julienots.nuit.Main'))
 time.sleep(5)
 tap(find('Prendre mon service'));find('Chariot')
 with open('service-de-nuit/out/Android-3D.png','wb') as f:subprocess.run(['adb','exec-out','screencap','-p'],stdout=f,check=True)
