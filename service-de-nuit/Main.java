@@ -1,7 +1,7 @@
 package fr.julienots.nuit;
 import android.app.Activity;
 import android.os.Bundle;
-import android.view.View;
+import android.view.KeyEvent;
 import android.webkit.WebView;
 public final class Main extends Activity {
     private WebView game;
@@ -22,8 +22,15 @@ public final class Main extends Activity {
         super.onWindowFocusChanged(focus);
         if (focus) fullscreen();
     }
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+            if (event.getAction() == KeyEvent.ACTION_UP) onBackPressed();
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
     @Override public void onBackPressed() {
-        game.evaluateJavascript("window.pauseGame && pauseGame()", null);
+        game.evaluateJavascript("window.pauseGame && pauseGame(true)", null);
     }
     @Override protected void onPause() {
         game.evaluateJavascript("window.pauseGame && pauseGame(true)", null);
