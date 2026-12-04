@@ -6,7 +6,7 @@ bt=$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1
 jar="$sdk/platforms/android-35/android.jar"
 mkdir -p out/classes out/dex out/assets out/res/drawable
 python3 art/modeles.py
-cp index.html game.js scene3d.js models.js out/assets/
+cp index.html game.js navigation.js scene3d.js models.js out/assets/
 python3 - <<'PY'
 import struct,zlib
 def chunk(t,b): return struct.pack('>I',len(b))+t+b+struct.pack('>I',zlib.crc32(t+b)&0xffffffff)
