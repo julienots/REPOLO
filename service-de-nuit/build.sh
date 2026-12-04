@@ -5,7 +5,8 @@ sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:?Android SDK required}}"
 bt=$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
 jar="$sdk/platforms/android-35/android.jar"
 mkdir -p out/classes out/dex out/assets out/res/drawable
-cp index.html game.js out/assets/
+python3 art/modeles.py
+cp index.html game.js scene3d.js models.js out/assets/
 python3 - <<'PY'
 import struct,zlib
 def chunk(t,b): return struct.pack('>I',len(b))+t+b+struct.pack('>I',zlib.crc32(t+b)&0xffffffff)
@@ -28,5 +29,5 @@ javac -source 8 -target 8 -classpath "$jar" -d out/classes Main.java
 if [[ ! -f out/test.jks ]]; then
  keytool -genkeypair -keystore out/test.jks -storepass android -keypass android -alias test -dname "CN=Service de Nuit" -keyalg RSA -keysize 2048 -validity 10000
 fi
-"$bt/apksigner" sign --ks out/test.jks --ks-pass pass:android --out out/Service-de-Nuit.apk out/aligned.apk
-"$bt/apksigner" verify --verbose out/Service-de-Nuit.apk
+"$bt/apksigner" sign --ks out/test.jks --ks-pass pass:android --out out/Service-de-Nuit-3D.apk out/aligned.apk
+"$bt/apksigner" verify --verbose out/Service-de-Nuit-3D.apk
