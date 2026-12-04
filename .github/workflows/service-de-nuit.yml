@@ -1,0 +1,25 @@
+name: Service de Nuit Android
+on:
+  push:
+    branches: [service-de-nuit-mobile]
+    paths: ['service-de-nuit/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build offline game
+        working-directory: service-de-nuit
+        run: bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Service-de-Nuit
+          path: service-de-nuit/out/Service-de-Nuit.apk
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "nuit-${GITHUB_SHA:0:8}" service-de-nuit/out/Service-de-Nuit.apk --target "$GITHUB_SHA" --title "Service de Nuit" --notes "Édition Android solo hors ligne."
