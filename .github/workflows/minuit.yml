@@ -1,0 +1,51 @@
+name: Équipe de minuit
+on:
+  push:
+    branches: [nuit-equipe-de-minuit]
+    paths: ['service-de-nuit/**', '.github/workflows/minuit.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash service-de-nuit/build.sh
+      - run: python3 -m pip install --break-system-packages playwright pillow
+      - run: python3 service-de-nuit/test_3d.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Service-de-Nuit-3D
+          path: service-de-nuit/out/Service-de-Nuit-3D.apk
+      - name: Publish signed build and preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "minuit-${GITHUB_SHA:0:8}" service-de-nuit/out/Service-de-Nuit-3D.apk service-de-nuit/out/Quartier-3D.png service-de-nuit/art/quartier.glb --target "$GITHUB_SHA" --title "Équipe de minuit" --notes "Android hors ligne • 20 modèles • campagne de trois nuits."
+  mobile:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Service-de-Nuit-3D
+          path: service-de-nuit/out
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          script: python3 service-de-nuit/android_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android-3D-screenshot
+          path: service-de-nuit/out/Android-3D.png
